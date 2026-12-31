@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every screen is a live, per-user tool backed by the database, so nothing is prerendered.
   turbopack: {
     rules: {
       "*.css": {
@@ -12,6 +10,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  serverExternalPackages: ["pg", "@prisma/adapter-pg"],
 };
 
 export default nextConfig;

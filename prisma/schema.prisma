@@ -1,0 +1,181 @@
+// Glimmer Studio — data model.
+// Quantities are never stored: every count is derived from DesignStone rows.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProjectStatus {
+  DRAFT
+  PROCESSING
+  COMPLETED
+  ARCHIVED
+}
+
+enum StoneStatus {
+  ACTIVE
+  DELETED
+}
+
+enum InventoryTransactionType {
+  PURCHASE
+  PRODUCTION
+  ADJUSTMENT
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  /// Currency, default wastage, default unit, print calibration.
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  projects    Project[]
+  stoneSizes  StoneSize[]
+  stoneColors StoneColor[]
+  inventory   Inventory[]
+
+  @@map("users")
+}
+
+model Project {
+  id                String        @id @default(cuid())
+  userId            String        @map("user_id")
+  name              String        @map("project_name")
+  originalImageUrl  String?       @map("original_image_url")
+  processedImageUrl String?       @map("processed_image_url")
+  thumbnailUrl      String?       @map("thumbnail_url")
+  canvasWidthMm     Float         @map("canvas_width_mm")
+  canvasHeightMm    Float         @map("canvas_height_mm")
+  status            ProjectStatus @default(DRAFT)
+  /// Canvas options, image adjustments, selected sizes/colours, placement settings, cost inputs.
+  config            Json          @default("{}")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stones  DesignStone[]
+  exports ProjectExport[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, status])
+  @@map("projects")
+}
+
+model StoneSize {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  name        String   @map("size_name")
+  diameterMm  Float    @map("diameter_mm")
+  clearanceMm Float    @default(0.2) @map("clearance_mm")
+  enabled     Boolean  @default(true)
+  isDefault   Boolean  @default(false) @map("is_default")
+  isCustom    Boolean  @default(true) @map("is_custom")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stones    DesignStone[]
+  inventory Inventory[]
+
+  @@unique([userId, name])
+  @@map("stone_sizes")
+}
+
+model StoneColor {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String   @map("color_name")
+  hex       String   @map("hex_code")
+  label     String?
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stones    DesignStone[]
+  inventory Inventory[]
+
+  @@unique([userId, name])
+  @@map("stone_colors")
+}
+
+model DesignStone {
+  id           String      @id @default(cuid())
+  projectId    String      @map("project_id")
+  /// Per-project sequence number; shown as ST-00001.
+  seq          Int
+  xMm          Float       @map("x_mm")
+  yMm          Float       @map("y_mm")
+  diameterMm   Float       @map("diameter_mm")
+  stoneSizeId  String      @map("stone_size_id")
+  stoneColorId String      @map("stone_color_id")
+  rotation     Float       @default(0)
+  status       StoneStatus @default(ACTIVE)
+
+  project Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  size    StoneSize  @relation(fields: [stoneSizeId], references: [id], onDelete: Restrict)
+  color   StoneColor @relation(fields: [stoneColorId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([stoneSizeId])
+  @@index([stoneColorId])
+  @@map("design_stones")
+}
+
+model Inventory {
+  id                String   @id @default(cuid())
+  userId            String   @map("user_id")
+  stoneSizeId       String   @map("stone_size_id")
+  stoneColorId      String   @map("stone_color_id")
+  availableQuantity Int      @default(0) @map("available_quantity")
+  unitCost          Float    @default(0) @map("unit_cost")
+  packQuantity      Int      @default(1) @map("pack_quantity")
+  supplier          String   @default("")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  size         StoneSize              @relation(fields: [stoneSizeId], references: [id], onDelete: Cascade)
+  color        StoneColor             @relation(fields: [stoneColorId], references: [id], onDelete: Cascade)
+  transactions InventoryTransaction[]
+
+  @@unique([userId, stoneSizeId, stoneColorId])
+  @@map("inventory")
+}
+
+model InventoryTransaction {
+  id          String                   @id @default(cuid())
+  inventoryId String                   @map("inventory_id")
+  type        InventoryTransactionType @map("transaction_type")
+  /// Signed change applied to available_quantity.
+  quantity    Int
+  reference   String                   @default("")
+  createdAt   DateTime                 @default(now()) @map("created_at")
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryId, createdAt])
+  @@map("inventory_transactions")
+}
+
+model ProjectExport {
+  id         String   @id @default(cuid())
+  projectId  String   @map("project_id")
+  exportType String   @map("export_type")
+  /// Empty when the file was generated in the browser and downloaded directly.
+  fileUrl    String   @default("") @map("file_url")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("project_exports")
+}

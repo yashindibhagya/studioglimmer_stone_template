@@ -1,69 +1,84 @@
-import Image from "next/image";
+"use client";
+import { BarChart3, Boxes, Gem, Plus } from "lucide-react";
+import Link from "next/link";
+import { ProjectCard } from "@/components/project-card";
+import { Card, EmptyState, ErrorNote, PageHeader, Spinner } from "@/components/ui";
+import { useApi } from "@/lib/api";
+import type { ProjectSummary } from "@/server/projects";
 
-export default function Home() {
+interface Dashboard {
+  recent: ProjectSummary[];
+  totalProjects: number;
+  statusCounts: Record<string, number>;
+  inventoryLines: number;
+  stonesInStock: number;
+  totalStones: number;
+}
+
+const newDesign = (
+  <Link href="/projects/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3.5 text-sm font-medium text-white hover:bg-black">
+    <Plus className="size-4" aria-hidden /> New Design
+  </Link>
+);
+
+export default function DashboardPage() {
+  const { data, error, loading, reload } = useApi<Dashboard>("/api/dashboard");
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <PageHeader title="Dashboard" description="Your rhinestone designs, stock and production at a glance." actions={newDesign} />
+      {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
+      {loading && <Spinner />}
+      {data && (
+        <div className="space-y-7">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { label: "Saved projects", value: data.totalProjects },
+              { label: "Completed", value: data.statusCounts.COMPLETED ?? 0 },
+              { label: "Drafts", value: data.statusCounts.DRAFT ?? 0 },
+              { label: "Stones placed", value: data.totalStones },
+            ].map((s) => (
+              <Card key={s.label} className="px-4 py-3.5">
+                <p className="text-xs text-ink-faint">{s.label}</p>
+                <p className="tabular mt-1 text-2xl font-semibold tracking-tight">{s.value.toLocaleString("en")}</p>
+              </Card>
+            ))}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {[
+              { href: "/inventory", icon: Boxes, title: "Stone inventory", text: `${data.inventoryLines} stock lines · ${data.stonesInStock.toLocaleString("en")} stones on hand` },
+              { href: "/reports", icon: BarChart3, title: "Production reports", text: "Quantities, shortages and costs for each design" },
+              { href: "/library", icon: Gem, title: "Stone library", text: "Sizes, diameters, clearances and colours" },
+            ].map((q) => (
+              <Link key={q.href} href={q.href} className="flex items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3.5 shadow-card transition-colors hover:border-line-strong">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-ink-soft">
+                  <q.icon className="size-4" aria-hidden />
+                </span>
+                <span>
+                  <span className="block text-sm font-medium">{q.title}</span>
+                  <span className="block text-xs text-ink-faint">{q.text}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 className="text-sm font-semibold">Recently edited</h2>
+              <Link href="/projects" className="text-xs text-ink-soft underline-offset-2 hover:underline">All projects</Link>
+            </div>
+            {data.recent.length === 0 ? (
+              <EmptyState title="No designs yet" action={newDesign}>
+                Upload an image, set the real canvas size and let the engine place every stone.
+              </EmptyState>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                {data.recent.map((p) => <ProjectCard key={p.id} project={p} />)}
+              </div>
+            )}
+          </section>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+    </>
   );
 }
