@@ -91,7 +91,7 @@ It knows nothing about the UI and runs identically in the browser worker and in 
    stones through the spatial index, using the clearance for that pair of sizes.
 7. Isolated stray stones are optionally removed, and stones are numbered in reading order.
 
-Modes: grid, honeycomb, outline, detail, mixed and manual. Sizing: automatic, manual or hybrid
+Modes: grid, honeycomb, outline, detail, mixed, portrait (shading from stone density, `src/core/placement/portrait.ts`) and manual. Sizing: automatic, manual or hybrid
 (default). Coordinates are rounded to 0.001 mm and the rounding is accounted for in spacing,
 so a generated design never fails its own validation.
 

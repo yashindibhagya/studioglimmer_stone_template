@@ -58,14 +58,11 @@ export async function getProject(user: CurrentUser, id: string): Promise<Project
 
 export async function createProject(user: CurrentUser, name: string): Promise<ProjectDetail> {
   const config = normalizeConfig({}, user.settings);
-  // New projects start with the library's default sizes and every enabled colour.
-  const [sizes, colors] = await Promise.all([
-    prisma.stoneSize.findMany({ where: { userId: user.id, enabled: true }, orderBy: { diameterMm: "asc" } }),
-    prisma.stoneColor.findMany({ where: { userId: user.id, enabled: true }, orderBy: { createdAt: "asc" } }),
-  ]);
+  // New projects start with the library's default sizes. Colours are chosen in the wizard, from
+  // the image itself, so nothing the user did not pick ends up in the design.
+  const sizes = await prisma.stoneSize.findMany({ where: { userId: user.id, enabled: true }, orderBy: { diameterMm: "asc" } });
   const defaults = sizes.filter((s) => s.isDefault);
   config.sizeIds = (defaults.length ? defaults : sizes).map((s) => s.id);
-  config.colorIds = colors.map((c) => c.id);
   const p = await prisma.project.create({
     data: { userId: user.id, name, canvasWidthMm: config.canvas.widthMm, canvasHeightMm: config.canvas.heightMm, config: config as object },
   });

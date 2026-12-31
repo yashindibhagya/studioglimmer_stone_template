@@ -14,7 +14,7 @@ import { buildExportContext } from "@/lib/export-context";
 import type { InventoryRecord } from "@/lib/library";
 import type { StepProps } from "./types";
 
-const MODE_LABEL = { mixed: "Mixed sizes", honeycomb: "Honeycomb", grid: "Uniform grid", detail: "Detail", outline: "Outline", manual: "Manual" } as const;
+const MODE_LABEL = { mixed: "Mixed sizes", portrait: "Portrait", honeycomb: "Honeycomb", grid: "Uniform grid", detail: "Detail", outline: "Outline", manual: "Manual" } as const;
 const linkButton = "inline-flex h-9 items-center gap-1.5 rounded-md border px-3.5 text-sm font-medium";
 
 export interface GenerationState {
@@ -67,10 +67,11 @@ export function GenerateStep({
           {gen.warnings.map((w) => <Notice key={w}>{w}</Notice>)}
           {gen.diagnostics && !gen.running && (
             <p className="tabular text-xs text-ink-faint">
+              {gen.diagnostics.candidates === 0 ? <>Last run: {active.toLocaleString("en")} stones in {gen.seconds?.toFixed(1)} s.</> : <>
               Last run: {active.toLocaleString("en")} stones from {gen.diagnostics.candidates.toLocaleString("en")} candidate positions in {gen.seconds?.toFixed(1)} s.
               Rejected {gen.diagnostics.rejectedCollision.toLocaleString("en")} for spacing, {gen.diagnostics.rejectedCoverage.toLocaleString("en")} off the artwork,{" "}
               {gen.diagnostics.rejectedSpace.toLocaleString("en")} too large for their spot; removed {gen.diagnostics.removedIsolated.toLocaleString("en")} isolated.
-              {gen.diagnostics.lineStones > 0 && ` ${gen.diagnostics.lineStones.toLocaleString("en")} stones follow thin lines.`}
+              {gen.diagnostics.lineStones > 0 && ` ${gen.diagnostics.lineStones.toLocaleString("en")} stones follow thin lines.`}</>}
             </p>
           )}
         </div>

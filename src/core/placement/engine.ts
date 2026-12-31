@@ -10,6 +10,7 @@ import { analyseImage, EMPTY, sampleDisc, spaceAt, type Analysis } from "./analy
 import { findThinFeatures, type ThinFeatures } from "./centreline";
 import { ClearanceTable } from "./clearance";
 import { smoothChain, traceChains, walkPolyline, type Chain } from "./outline";
+import { placePortrait, PortraitLimitError } from "./portrait";
 
 export interface PlacementInput {
   /** Prepared image. Not needed for manual mode. */
@@ -142,6 +143,12 @@ export function generatePlacement(input: PlacementInput, onProgress: (p: Placeme
       edgeSize = outlineSize;
       fillSizes = [primary];
       break;
+    case "portrait": {
+      const enabled = asc.filter((s) => ruleById.get(s.id)?.enabled !== false);
+      if (enabled.length === 0) throw new PlacementError("Every stone size is switched off in the size rules.");
+      fillSizes = enabled;
+      break;
+    }
     case "mixed": {
       const enabled = asc.filter((s) => ruleById.get(s.id)?.enabled !== false);
       if (enabled.length === 0) throw new PlacementError("Every stone size is switched off in the size rules.");
@@ -169,8 +176,25 @@ export function generatePlacement(input: PlacementInput, onProgress: (p: Placeme
     );
   }
 
-  onProgress({ stage: "Analysing image", fraction: 0.05 });
   const mapper = new PixelMapper(raster.width, raster.height, input.imageRect);
+  if (settings.mode === "portrait") {
+    let placed: Stone[];
+    try {
+      placed = placePortrait({
+        raster, mapper, domain, area, sizes: fillSizes, palette: input.palette, clearance, settings, maxStones: MAX_STONES,
+        onProgress: (stage, fraction) => onProgress({ stage, fraction }),
+      });
+    } catch (e) {
+      if (e instanceof PortraitLimitError) throw new PlacementError(`The design exceeds ${MAX_STONES.toLocaleString("en")} stones. Use larger stones or a lower density.`);
+      throw e;
+    }
+    placed.sort((a, b) => a.y - b.y || a.x - b.x);
+    placed.forEach((s, i) => (s.id = i + 1));
+    if (placed.length === 0) warnings.push("No stones were placed. The image may be too dark or fully transparent. Try a higher tone balance, or switch on “Stones on the dark areas”.");
+    onProgress({ stage: "Done", fraction: 1 });
+    return { stones: placed, sizeRules: rules, warnings, diagnostics };
+  }
+  onProgress({ stage: "Analysing image", fraction: 0.05 });
   const analysis: Analysis = analyseImage(raster, mapper, input.palette, {
     maxColors: settings.maxColors,
     skipColorIds: settings.skipColorIds,

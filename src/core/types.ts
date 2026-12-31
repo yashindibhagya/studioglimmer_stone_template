@@ -70,7 +70,7 @@ export interface ImageAdjustments {
   backgroundTolerance: number; // 0..100
 }
 
-export type PlacementMode = "grid" | "honeycomb" | "outline" | "detail" | "mixed" | "manual";
+export type PlacementMode = "grid" | "honeycomb" | "outline" | "detail" | "mixed" | "portrait" | "manual";
 export type SizeMode = "auto" | "manual" | "hybrid";
 
 export type ClearanceRule = { mode: "library" } | { mode: "fixed"; mm: number };
@@ -112,6 +112,12 @@ export interface PlacementSettings {
   skipColorIds: string[];
   /** Manual / hybrid rules. Ignored in automatic mode. */
   sizeRules: SizeRule[];
+  /** Portrait mode: place stones on the dark parts instead of the light ones (for a light backing). */
+  portraitInvert: boolean;
+  /** Portrait mode, 0–1. 0.5 is neutral; higher puts more stones in the midtones. */
+  portraitBalance: number;
+  /** Portrait mode, 0–0.5. Tones darker than this get no stones at all. */
+  portraitShadows: number;
 }
 
 export interface Raster {
@@ -161,6 +167,9 @@ export const DEFAULT_PLACEMENT: PlacementSettings = {
   outlineFirst: true,
   skipColorIds: [],
   sizeRules: [],
+  portraitInvert: false,
+  portraitBalance: 0.5,
+  portraitShadows: 0.06,
 };
 
 export function stoneLabel(id: number): string {

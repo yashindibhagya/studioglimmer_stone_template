@@ -8,6 +8,7 @@ import type { StepProps } from "./types";
 
 const MODES: Array<{ id: PlacementMode; label: string; text: string }> = [
   { id: "mixed", label: "Mixed sizes", text: "Follows the picture exactly: rows of stones trace each shape, every stone in its own colour. Best for logos and artwork." },
+  { id: "portrait", label: "Portrait", text: "Shading made from stone density: bright areas are packed with stones, shadows stay bare. Best for photos and faces in one stone colour." },
   { id: "honeycomb", label: "Honeycomb", text: "One size in offset rows. The densest even fill." },
   { id: "grid", label: "Uniform grid", text: "One size in straight rows and columns." },
   { id: "detail", label: "Detail", text: "Small stones trace every edge, a second size fills the rest." },
@@ -92,6 +93,21 @@ export function PlacementStep({ config, update, sizes }: StepProps) {
           </Card>
         )}
 
+        {p.mode === "portrait" && (
+          <Card>
+            <CardHeader title="Light and shadow" description="Stones are placed closer together where the picture is brighter. Every selected size is used: the smallest draws the detail, larger ones go in broad bright areas." />
+            <div className="space-y-4 p-4">
+              <Slider label="Tone balance" value={p.portraitBalance} min={0.1} max={0.9} step={0.05} format={(v) => (v === 0.5 ? "Neutral" : v > 0.5 ? "More stones" : "Fewer stones")} onChange={(v) => set({ portraitBalance: v })} />
+              <Slider label="Leave empty below" value={p.portraitShadows} min={0.02} max={0.4} step={0.01} format={(v) => `${Math.round(v * 100)}% brightness`} onChange={(v) => set({ portraitShadows: v })} />
+              <p className="-mt-2 text-xs text-ink-faint">Parts of the picture darker than this get no stones, so the backing shows through.</p>
+              <Slider label="Detail" value={p.detailSensitivity} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ detailSensitivity: v })} />
+              <p className="-mt-2 text-xs text-ink-faint">Sharpens small features such as eyes, lips and strands of hair.</p>
+              <Toggle label="Stones on the dark areas" hint="For a light backing with dark stones. Off, stones show the bright parts of the picture, which suits a dark backing." checked={p.portraitInvert} onChange={(v) => set({ portraitInvert: v })} />
+              <Notice tone="info">Detail depends on how many stones fit. A face needs to be roughly 60 stones wide to be recognisable, so use a small stone size, a large canvas, and crop the image close to the subject.</Notice>
+            </div>
+          </Card>
+        )}
+
         {(single || usesOutline) && (
           <Card>
             <CardHeader title="Stone sizes" />
@@ -127,7 +143,7 @@ export function PlacementStep({ config, update, sizes }: StepProps) {
           )}
           <Toggle label="Allow stones to overlap" hint="Off by default. When on, a negative clearance lets stones overlap by that amount." checked={p.allowOverlap}
             onChange={(v) => set({ allowOverlap: v, ...(p.clearance.mode === "fixed" && !v ? { clearance: { mode: "fixed", mm: Math.max(0, p.clearance.mm) } } : {}) })} />
-          <div className="space-y-4 border-t border-line pt-4">
+          {p.mode !== "portrait" && <div className="space-y-4 border-t border-line pt-4">
             {p.mode !== "mixed" && <Slider label="Detail sensitivity" value={p.detailSensitivity} min={0} max={1} step={0.05} format={(v) => (v === 0 ? "Colour borders only" : `${Math.round(v * 100)}%`)} onChange={(v) => set({ detailSensitivity: v })} />}
             <Slider label="Edge smoothness" value={p.edgeSmoothing} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ edgeSmoothing: v })} />
             {p.mode !== "mixed" && <Slider label="Minimum coverage" value={p.coverageThreshold} min={0.1} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ coverageThreshold: v })} />}
@@ -136,7 +152,7 @@ export function PlacementStep({ config, update, sizes }: StepProps) {
               <Toggle label="Follow thin lines and lettering" hint="Strokes too narrow to fill get a single row of stones along their centre, in the stroke’s own colour. Keeps text and line art readable." checked={p.followLines} onChange={(v) => set({ followLines: v })} />
             )}
             <Toggle label="Remove isolated stones" hint="Drops stray single stones that are not part of the picture." checked={p.removeIsolated} onChange={(v) => set({ removeIsolated: v })} />
-          </div>
+          </div>}
         </div>
       </Card>
     </div>

@@ -193,7 +193,10 @@ export function ColoursStep({ config, update, colors, geometry, reloadLibrary }:
         )}
         {others.length > 0 && (
           <div className="border-t border-line">
-            <p className="px-4 pt-3 text-xs text-ink-faint">{fromImage ? "Other colours in this design, added by you or chosen earlier. Parts of the image are matched to these too." : "Selected colours that are switched off in the library."}</p>
+            <div className="flex items-center justify-between gap-3 px-4 pt-3">
+              <p className="text-xs text-ink-soft">{fromImage ? "Also selected for this design. These are not colours of your image, but stones in these colours will still be used wherever they are the closest match. Remove any you do not want." : "Selected colours that are switched off in the library."}</p>
+              <Button size="sm" disabled={busy} onClick={() => apply(config.colorIds.filter((id) => rowIds.has(id)), false)}>Remove all</Button>
+            </div>
             <ul className="grid gap-px sm:grid-cols-2">
               {others.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">

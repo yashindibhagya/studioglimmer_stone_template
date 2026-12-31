@@ -9,7 +9,7 @@ import { mkdir, readFile, rm, writeFile, cp } from "node:fs/promises";
 import path from "node:path";
 import { copy, del, get, list, put } from "@vercel/blob";
 
-const useBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+const blobEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
 const ROOT = path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.STORAGE_DIR ?? "./storage");
 
@@ -38,7 +38,7 @@ async function listAll(folder: string): Promise<{ url: string; pathname: string 
 }
 
 export async function putFile(key: string, bytes: Uint8Array): Promise<string> {
-  if (useBlob()) {
+  if (blobEnabled()) {
     await put(blobKey(key), Buffer.from(bytes), { access: "private", addRandomSuffix: false, allowOverwrite: true });
     return fileUrl(key);
   }
@@ -49,7 +49,7 @@ export async function putFile(key: string, bytes: Uint8Array): Promise<string> {
 }
 
 export async function getFile(key: string): Promise<Buffer | null> {
-  if (useBlob()) {
+  if (blobEnabled()) {
     // Skip the CDN cache so a re-uploaded image is never served stale.
     const result = await get(blobKey(key), { access: "private", useCache: false });
     if (!result || result.statusCode !== 200) return null;
@@ -63,7 +63,7 @@ export async function getFile(key: string): Promise<Buffer | null> {
 }
 
 export async function deleteFolder(key: string): Promise<void> {
-  if (useBlob()) {
+  if (blobEnabled()) {
     const blobs = await listAll(key);
     if (blobs.length) await del(blobs.map((b) => b.url));
     return;
@@ -72,7 +72,7 @@ export async function deleteFolder(key: string): Promise<void> {
 }
 
 export async function copyFolder(from: string, to: string): Promise<void> {
-  if (useBlob()) {
+  if (blobEnabled()) {
     const blobs = await listAll(from);
     const target = blobKey(to);
     await Promise.all(blobs.map((b) => copy(b.url, target + b.pathname.slice(from.length), { access: "private", addRandomSuffix: false, allowOverwrite: true })));
